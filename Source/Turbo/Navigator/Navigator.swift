@@ -215,6 +215,14 @@ extension Navigator: SessionDelegate {
             let proposalIsModal = proposal.context == .modal
 
             switch (sessionIsModal, proposalIsModal) {
+            case (true, false) where proposal.isHistoricalLocation:
+                // A recede/resume/refresh after a save in the modal is ABOUT the
+                // modal: routing it dismisses the modal itself
+                // (`dismissModalIfNeeded`), and the delegate has to see the modal
+                // still up to decide what the screen under it gets — closed onto,
+                // refreshed, or popped. Dismissed first, it read as a plain pop of
+                // the main stack, which threw away the screen the modal covered.
+                break
             case (true, false):
                 hierarchyController.dismissModal(animated: true) { [weak self] in
                     self?.route(proposal)
