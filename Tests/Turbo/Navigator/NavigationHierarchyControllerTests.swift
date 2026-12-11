@@ -703,6 +703,40 @@ final class NavigationHierarchyControllerTests: XCTestCase {
         )
     }
 
+    /// A historical-location redirect out of the modal (a save answered with
+    /// `recede_or_redirect_to`) is routed while the modal is still up, so the
+    /// delegate can decide what the screen under it gets.
+    func test_modal_historicalLocationRedirect_reachesTheDelegateWithTheModalUp() {
+        let delayedNavigationController = DelayedDismissalNavigationController()
+        let delegate = ModalStateRecordingDelegate()
+        let testSession = Session(webView: Hotwire.config.makeWebView())
+        let testModalSession = Session(webView: Hotwire.config.makeWebView())
+        let testNavigator = Navigator(
+            session: testSession,
+            modalSession: testModalSession,
+            delegate: delegate,
+            configuration: .init(name: "Test", startLocation: oneURL)
+        )
+        testNavigator.hierarchyController = NavigationHierarchyController(
+            delegate: testNavigator,
+            navigationController: delayedNavigationController,
+            modalNavigationController: TestableNavigationController()
+        )
+        loadNavigationControllerInWindow(delayedNavigationController)
+        testNavigator.route(oneURL)
+        testNavigator.route(VisitProposal(path: "/modal-one", context: .modal))
+
+        let recede = VisitProposal(
+            path: PathRule.recedeHistoricalLocation.patterns.first!,
+            action: .replace,
+            redirected: true,
+            additionalProperties: PathRule.recedeHistoricalLocation.properties
+        )
+        testNavigator.session(testModalSession, didProposeVisit: recede)
+
+        XCTAssertEqual(delegate.modalUpWhenHandled, [true])
+    }
+
     // MARK: Private
 
     private func assertModalToMainRedirectWaitsForDismissal(modalProposals: [VisitProposal]) {
@@ -880,6 +914,19 @@ private final class RedirectProposalRecordingDelegate: NavigatorDelegate {
             redirectProposals.append(proposal)
         }
 
+        return .accept
+    }
+}
+
+// MARK: - ModalStateRecordingDelegate
+
+private final class ModalStateRecordingDelegate: NavigatorDelegate {
+    private(set) var modalUpWhenHandled = [Bool]()
+
+    func handle(proposal: VisitProposal, from navigator: Navigator) -> ProposalResult {
+        if proposal.isHistoricalLocation {
+            modalUpWhenHandled.append(navigator.rootViewController.presentedViewController != nil)
+        }
         return .accept
     }
 }
