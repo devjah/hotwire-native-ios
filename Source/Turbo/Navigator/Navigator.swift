@@ -215,6 +215,13 @@ extension Navigator: SessionDelegate {
             let proposalIsModal = proposal.context == .modal
 
             switch (sessionIsModal, proposalIsModal) {
+            case (true, false) where proposal.isHistoricalLocation && proposal.presentation == .pop
+                && !hierarchyController.isModalPresented:
+                // The answer to a form whose sheet was closed while it was being
+                // sent. There is no sheet left to go back from, and popping
+                // would take the screen the reader is on.
+                hierarchyController.popCoveredScreen(for: proposal)
+                return
             case (true, false) where proposal.isHistoricalLocation:
                 // A recede/resume/refresh after a save in the modal is ABOUT the
                 // modal: routing it dismisses the modal itself

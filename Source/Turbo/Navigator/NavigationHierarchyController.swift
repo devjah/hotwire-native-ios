@@ -59,11 +59,16 @@ class NavigationHierarchyController {
                 visitable.visitableView.allowsPullToRefresh = proposal.pullToRefreshEnabled
             }
 
+            // Read before the dismissal: it is about the screens under the sheet.
+            let recedesFromModal = proposal.isHistoricalLocation
+                && navigationController.presentedViewController === modalNavigationController
             dismissModalIfNeeded(for: proposal)
 
             switch proposal.presentation {
             case .default:
                 navigate(with: controller, via: proposal)
+            case .pop where recedesFromModal:
+                popCoveredScreen(for: proposal)
             case .pop:
                 pop(animated: proposal.animated)
             case .replace:
@@ -96,6 +101,22 @@ class NavigationHierarchyController {
         } else {
             navigationController.popViewController(animated: animated)
         }
+    }
+
+    /// The second half of a recede out of a sheet that is closing, or that the
+    /// reader already closed by hand while the answer was on its way. The sheet
+    /// was the screen to go back from, so the one it covered stays — unless the
+    /// recede's `to` names the screen below that one: a record deleted from a
+    /// sheet over its own page.
+    func popCoveredScreen(for proposal: VisitProposal) {
+        let screens = navigationController.viewControllers
+        guard screens.count >= 2,
+              let destination = proposal.recedeDestination,
+              let below = screens[screens.count - 2].routedLocation, below.isSamePath(as: destination),
+              let covered = screens[screens.count - 1].routedLocation, !covered.isSamePath(as: destination)
+        else { return }
+
+        navigationController.popViewController(animated: proposal.animated)
     }
 
     func dismissModal(animated: Bool, completion: (() -> Void)? = nil) {
