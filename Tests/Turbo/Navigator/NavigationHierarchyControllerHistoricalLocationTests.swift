@@ -102,34 +102,94 @@ final class NavigationHierarchyControllerHistoricalLocationTests: XCTestCase {
         XCTAssertEqual(session.visitAction, .replace)
     }
 
-    // Recede behaviour:
+    // Recede behaviour, from a sheet:
     // 1. Dismiss the modal view controller.
-    // 2. Arrive back at the view controller on the "default" stack.
-    // 3. Pop the view controller on the "default" stack (unless it's already at the beginning of the backstack).
-    // 4. This will trigger a refresh on the appeared view controller if the snapshot cache has been cleared by a form submission.
-    @MainActor
-    func test_recedeHistoricalLocation() async throws {
-        let defaultOne = VisitProposal(path: "/default_one", context: .default)
-        navigator.route(defaultOne)
+    // 2. Arrive back at the view controller on the "default" stack, and stay there.
+    func test_recedeHistoricalLocation_fromModal_keepsTheCoveredScreen() {
+        routeSheet(over: ["/default_one", "/default_two"])
 
-        let defaultTwo = VisitProposal(path: "/default_two", context: .default)
-        navigator.route(defaultTwo)
-
-        XCTAssertEqual(navigationController.viewControllers.count, 2)
-
-        let modalOne = VisitProposal(path: "/modal_one", context: .modal)
-        navigator.route(modalOne)
-
-        XCTAssertEqual(modalNavigationController.viewControllers.count, 1)
-
-        let recedeHistoricalLocationProposal = VisitProposal(
-            path: PathRule.recedeHistoricalLocation.patterns.first!,
-            additionalProperties: PathRule.recedeHistoricalLocation.properties
-        )
-        navigator.route(recedeHistoricalLocationProposal)
+        navigator.route(recede())
 
         XCTAssertNil(navigationController.presentedViewController)
-        XCTAssertEqual(navigationController.viewControllers.count, 1)
+        XCTAssertEqual(mainPaths, ["/default_one", "/default_two"])
+    }
+
+    /// The form's own answer: a redirect the modal session proposes.
+    func test_recedeHistoricalLocation_asAFormsRedirect_keepsTheCoveredScreen() {
+        routeSheet(over: ["/default_one", "/default_two"])
+
+        navigator.session(modalSession, didProposeVisit: recede(redirected: true))
+
+        XCTAssertNil(navigationController.presentedViewController)
+        XCTAssertEqual(mainPaths, ["/default_one", "/default_two"])
+    }
+
+    /// The reader closed the sheet while the form was still being sent.
+    func test_recedeHistoricalLocation_afterTheSheetWasClosed_keepsTheScreen() {
+        routeSheet(over: ["/default_one", "/default_two"])
+        navigationController.dismiss(animated: false)
+
+        navigator.session(modalSession, didProposeVisit: recede(redirected: true))
+
+        XCTAssertEqual(mainPaths, ["/default_one", "/default_two"])
+    }
+
+    /// A record deleted from a sheet over its own page goes back to its list,
+    /// whatever filters the list carries.
+    func test_recedeHistoricalLocation_toTheScreenBelow_popsTheCoveredScreen() {
+        for redirected in [false, true] {
+            navigationController.setViewControllers([], animated: false)
+            routeSheet(over: ["/plants", "/plants/1"])
+
+            let proposal = recede(to: "https://example.com/plants?filter=indoor", redirected: redirected)
+            if redirected {
+                navigator.session(modalSession, didProposeVisit: proposal)
+            } else {
+                navigator.route(proposal)
+            }
+
+            XCTAssertNil(navigationController.presentedViewController)
+            XCTAssertEqual(mainPaths, ["/plants"])
+        }
+    }
+
+    func test_recedeHistoricalLocation_toTheCoveredScreen_keepsIt() {
+        routeSheet(over: ["/settings", "/routines"])
+
+        navigator.route(recede(to: "/routines"))
+
+        XCTAssertEqual(mainPaths, ["/settings", "/routines"])
+    }
+
+    // With no sheet up, a recede goes back one screen.
+    func test_recedeHistoricalLocation_withoutModal_popsOneScreen() {
+        navigator.route(VisitProposal(path: "/default_one", context: .default))
+        navigator.route(VisitProposal(path: "/default_two", context: .default))
+
+        navigator.route(recede())
+
+        XCTAssertEqual(mainPaths, ["/default_one"])
+    }
+
+    private var mainPaths: [String?] {
+        navigationController.viewControllers.map { $0.routedLocation?.path }
+    }
+
+    private func routeSheet(over paths: [String]) {
+        paths.forEach { navigator.route(VisitProposal(path: $0, context: .default)) }
+        navigator.route(VisitProposal(path: "/modal_one", context: .modal))
+        XCTAssertEqual(mainPaths, paths)
+        XCTAssertIdentical(navigationController.presentedViewController, modalNavigationController)
+    }
+
+    private func recede(to destination: String? = nil, redirected: Bool = false) -> VisitProposal {
+        VisitProposal(
+            path: PathRule.recedeHistoricalLocation.patterns.first!,
+            queryItems: destination.map { [URLQueryItem(name: "to", value: $0)] },
+            action: redirected ? .replace : .advance,
+            redirected: redirected,
+            additionalProperties: PathRule.recedeHistoricalLocation.properties
+        )
     }
 
     private var session: SessionSpy!

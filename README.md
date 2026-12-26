@@ -68,6 +68,20 @@ meant to hug the web content's height:
   this fork ignore both properties, so servers can ship them ahead of app
   updates.
 
+### A recede from a sheet closes the sheet and nothing else
+
+Upstream, `/recede_historical_location` answered to a form in a modal dismisses
+the modal *and* pops the screen under it, so a save sent the reader back a page
+too far. It also popped that screen when the reader had closed the sheet by hand
+before the answer came. Here the sheet is the screen to go back from: it closes,
+and the screen it covered stays.
+
+One case does want both: a record deleted from a sheet over its own page. The
+server names where it means to land, `/recede_historical_location?to=/plants`
+(`recede_or_redirect_to plants_path, native_params: {to: plants_path}`), and the
+covered screen is popped when `to` is the screen below it. Only paths are
+compared. With no sheet involved, a recede goes back one screen as before.
+
 ### Recover web views killed while the app was suspended
 
 iOS reclaims WKWebView WebContent processes from suspended apps; the
