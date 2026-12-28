@@ -88,7 +88,7 @@ extension ColdBootVisit: WKNavigationDelegate {
         if redirectIsCrossOrigin {
             log("Cross-origin redirect detected: \(location) -> \(url).")
             decisionHandler(.cancel)
-            delegate?.visitDidProposeVisitToLocation(url)
+            delegate?.visit(self, didProposeVisitToCrossOriginRedirect: url)
             return
         }
 

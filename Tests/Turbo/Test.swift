@@ -112,6 +112,10 @@ class TestVisitDelegate {
 }
 
 extension TestVisitDelegate: VisitDelegate {
+    func visit(_ visit: Visit, didProposeVisitToCrossOriginRedirect location: URL) {
+        record()
+    }
+
     func visitDidProposeVisitToLocation(_ location: URL) {
         record()
     }
