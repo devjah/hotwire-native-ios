@@ -159,6 +159,16 @@ cancelled (a back swipe abandoned halfway), failed, or been replaced by any
 other visit, scrolls record as usual. A reload or a recovery loads a new page
 that inherits nothing.
 
+### A first visit that redirects to another site leaves no error behind
+
+A web view's first visit is a `ColdBootVisit`. When it redirected to another
+host, upstream proposed that address and refused the load, which WebKit then
+reports as a failure: the address opened in Safari, and under it stood a pushed
+screen saying the server can't be reached. Later visits never did this, as
+Turbo's path pops the screen first. Here a cold boot does the same: the visit is
+canceled, the screen popped, and the address routed. The first screen of a stack
+has nothing under it, so it still fails, with its retry.
+
 ### Upstream PRs carried before they merge
 
 These open upstream PRs are already in this fork. When upstream merges one, the

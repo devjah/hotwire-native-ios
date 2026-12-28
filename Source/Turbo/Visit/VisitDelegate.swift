@@ -16,6 +16,7 @@ protocol VisitDelegate: AnyObject {
     func visit(_ visit: Visit, requestDidFailWithError error: HotwireNativeError)
     func visitRequestDidFinish(_ visit: Visit)
     func visitDidProposeVisitToLocation(_ location: URL)
+    func visit(_ visit: Visit, didProposeVisitToCrossOriginRedirect location: URL)
 
     func visit(_ visit: Visit, didReceiveAuthenticationChallenge challenge: URLAuthenticationChallenge, completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void)
 }

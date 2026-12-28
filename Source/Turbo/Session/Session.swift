@@ -266,6 +266,28 @@ extension Session: VisitDelegate {
         let proposal = VisitProposal(url: location, options: VisitOptions(), properties: properties)
         delegate?.session(self, didProposeVisit: proposal)
     }
+
+    /// The page went to another site, so its screen has nothing to show. The
+    /// visit is canceled rather than left to fail: WebKit reports the load it
+    /// was refused as an error, which drew "can't connect" under the site that
+    /// had just opened. The first screen of a stack can't be taken away, so it
+    /// still fails, and its error offers another try.
+    func visit(_ visit: Visit, didProposeVisitToCrossOriginRedirect location: URL) {
+        guard visit === currentVisit, isPoppable(visit.visitable) else {
+            visitDidProposeVisitToLocation(location)
+            return
+        }
+
+        visit.cancel()
+        visit.visitable.hideVisitableActivityIndicator()
+        delegate?.session(self, didProposeVisitToCrossOriginRedirect: location)
+    }
+
+    private func isPoppable(_ visitable: Visitable) -> Bool {
+        let screen = visitable.visitableViewController
+        guard let stack = screen.navigationController else { return false }
+        return stack.viewControllers.first !== screen || stack.presentingViewController != nil
+    }
 }
 
 extension Session: VisitableDelegate {

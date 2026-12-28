@@ -37,6 +37,10 @@ extension DefaultHTTPServer {
                 startResponse("200 OK", [("Content-Type", "text/html")])
                 sendBody("<html><body><iframe src=\"/unauthorized\"></iframe></body></html>".data(using: .utf8)!)
                 sendBody(Data())
+            case "/elsewhere":
+                // The same server under its other name: another host to a visit.
+                startResponse("302 Found", [("Location", "http://127.0.0.1:\((environ["HTTP_HOST"] as? String)?.split(separator: ":").last ?? "")/")])
+                sendBody(Data())
             case "/unauthorized":
                 startResponse("401 Unauthorized", [("Content-Type", "text/html")])
                 sendBody(Data())
