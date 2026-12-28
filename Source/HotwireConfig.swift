@@ -29,6 +29,11 @@ public struct HotwireConfig {
     /// Set to `true` to fade content when performing a `replace` visit.
     public var animateReplaceActions = false
 
+    /// Lets two fingers on a Mac's trackpad go back, as in a browser. It also
+    /// needs "Swipe between pages" on in the Mac's Trackpad settings. Only Mac
+    /// Catalyst apps read it, when a navigation controller loads.
+    public var swipesBackOnMac = true
+
     /// Timeout (in seconds) for the request that resolves redirects before a visit.
     public var redirectResolutionTimeout: TimeInterval = 30
 
@@ -128,7 +133,11 @@ public struct HotwireConfig {
         if !Hotwire.bridgeComponentTypes.isEmpty {
             Bridge.initialize(webView)
         }
-        
+
+        #if targetEnvironment(macCatalyst)
+        if swipesBackOnMac { BackSwipePageClaim.install(on: webView) }
+        #endif
+
         return webView
     }
 
