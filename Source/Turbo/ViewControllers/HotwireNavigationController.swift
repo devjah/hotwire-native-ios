@@ -34,7 +34,28 @@ open class HotwireNavigationController: UINavigationController {
     /// swipe-down or a direct `dismiss(animated:)` call from app code.
     var modalDismissalHandler: (() -> Void)?
 
+    /// Two fingers on a Mac's trackpad (`HotwireConfig.swipesBackOnMac`).
+    private(set) var backSwipe: BackSwipe?
+
+    open override func viewDidLoad() {
+        super.viewDidLoad()
+        #if targetEnvironment(macCatalyst)
+        if Hotwire.config.swipesBackOnMac { backSwipe = BackSwipe(of: self) }
+        #endif
+    }
+
+    /// Goes back once a two-finger swipe has moved the page away, so without
+    /// animation. Override it where the app's Back button does more than pop.
+    /// Return nil to stay, for example to ask about unsaved text first: the
+    /// page then springs back.
+    @discardableResult
+    open func popFromBackSwipe() -> UIViewController? {
+        popViewController(animated: false)
+    }
+
     open override func pushViewController(_ viewController: UIViewController, animated: Bool) {
+        if let topViewController { backSwipe?.willCover(topViewController) }
+
         if let visitableViewController = viewController as? VisitableViewController {
             visitableViewController.appearReason = .pushedOntoNavigationStack
         }

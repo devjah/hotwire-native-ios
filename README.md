@@ -214,3 +214,39 @@ We welcome contributions in the form of bug reports, pull requests, or thoughtfu
 ---------
 
 © 2024 37signals LLC
+
+### Two fingers on a Mac's trackpad go back
+
+In a Mac Catalyst app, two fingers to the right anywhere on a pushed page go
+back, as in a browser. The page follows the fingers over a picture of the one
+before it, and springs back when let go early. It is on by default. Turn it off
+before any navigation controller loads:
+
+```swift
+Hotwire.config.swipesBackOnMac = false
+```
+
+- **It pops only once the swipe has gone back.** An interactive pop would start
+  the revealed page's visit at the first movement, on the web view both pages
+  share, so a swipe let go halfway would load the page it never left again.
+- **The Mac's "Swipe between pages" setting decides** (System Settings,
+  Trackpad). Off there means off here. A Magic Mouse sends the same kind of
+  scroll, and UIKit doesn't say which device it came from.
+- **What moves sideways keeps its swipes** (`BackSwipeRules`). A wide table, a
+  carousel or a zoomed picture gives one up only when it stood at its left edge
+  as the swipe began. WebKit makes every scrolling element a scroll view, one in
+  a sandboxed frame included, so the same rule covers web pages. A slider, and a
+  view with a trackpad pan of its own (`allowedScrollTypesMask`), always keep it. The
+  system's video player is the exception: a swipe over it goes back.
+- **A page keeps one by calling `preventDefault` on `wheel`,** as it would in a
+  browser: a map, a zoomable chart (`BackSwipePageClaim`).
+- **A sheet goes back inside itself and never closes.** A first page gives a
+  little and stays.
+- **Each navigation controller listens for itself,** so side by side, the column
+  under the pointer goes back.
+- UIKit's own back gestures stop hearing the trackpad while this is on. They
+  work only where a navigation bar shows, and follow none of these rules.
+
+An app whose Back button does more than pop overrides
+`HotwireNavigationController.popFromBackSwipe()` to do the same. Returning nil
+from it keeps the page, for example to ask about unsaved text first.
