@@ -3,7 +3,17 @@ import Foundation
 typealias PathConfigurationLoaderCompletionHandler = (PathConfigurationDecoder) -> Void
 
 final class PathConfigurationLoader {
-    private let cacheDirectory = "Turbo"
+    /// A Mac app outside the sandbox has the user's own Caches folder, shared
+    /// by every app on the Mac, and the file is named after the URL's last
+    /// component alone. Two Hotwire apps wrote the same file, and each started
+    /// with the tabs and rules of the one that had written last.
+    private let cacheDirectory: String = {
+        #if targetEnvironment(macCatalyst)
+        return ["Turbo", Bundle.main.bundleIdentifier].compactMap { $0 }.joined(separator: "-")
+        #else
+        return "Turbo"
+        #endif
+    }()
     private let sources: [PathConfiguration.Source]
     private let options: PathConfigurationLoaderOptions?
     private var completionHandler: PathConfigurationLoaderCompletionHandler?
