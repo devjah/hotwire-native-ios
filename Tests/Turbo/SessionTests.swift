@@ -156,6 +156,28 @@ class SessionTests: XCTestCase {
         XCTAssertFalse(popped.visitableView.activityIndicatorView.isAnimating)
     }
 
+    /// The revealed screen's visit is over and its page refreshed itself, all
+    /// before `visitableViewDidAppear`: the topmost visitable is still the
+    /// popped screen, and the web view must stay with the revealed one.
+    @MainActor
+    func test_pageInvalidated_afterTheRevealedVisitCompleted_reloadsTheRevealedVisitable() async {
+        let popped = TestVisitable(url: url("/"))
+        await load(popped)
+        session.visitableViewDidAppear(popped)
+
+        let revealed = TestVisitable(url: url("/"))
+        await load(revealed)
+        XCTAssertIdentical(session.topmostVisitable, popped)
+        XCTAssertIdentical(session.activeVisitable, revealed)
+
+        session.webViewDidInvalidatePage(WebViewBridge(webView: WKWebView()))
+
+        XCTAssertIdentical(session.activeVisitable, revealed)
+        XCTAssertIdentical(session.topmostVisitable, revealed)
+        XCTAssertNotNil(revealed.visitableView.webView)
+        XCTAssertNil(popped.visitableView.webView)
+    }
+
     @MainActor
     func test_pageInvalidated_withNoVisitInFlight_reloadsTheTopmostVisitable() async {
         let visitable = TestVisitable(url: url("/"))
@@ -196,6 +218,16 @@ class SessionTests: XCTestCase {
     }
 
     // MARK: - Server
+
+    /// Cold-boots the visitable and waits for its visit to complete.
+    @MainActor
+    private func load(_ visitable: TestVisitable) async {
+        let loaded = expectation(description: "Wait for the cold boot.")
+        sessionDelegate.didChange = { loaded.fulfill() }
+        session.visit(visitable, reload: true)
+        await fulfillment(of: [loaded], timeout: defaultTimeout)
+        sessionDelegate.didChange = nil
+    }
 
     @MainActor
     private func visit(_ path: String, timeout: TimeInterval = defaultTimeout) async {

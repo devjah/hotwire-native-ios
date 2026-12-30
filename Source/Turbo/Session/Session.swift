@@ -422,13 +422,20 @@ extension Session: WebViewDelegate {
     }
 
     /// The visitable a page invalidation belongs to: the in-flight visit's,
-    /// else the topmost one (an invalidation with no native visit in flight,
-    /// such as a page refresh the web started itself).
+    /// else the one that holds the web view (an invalidation with no native
+    /// visit in flight, such as a page refresh the web started itself).
+    ///
+    /// Not the topmost one. A revealed page that refreshes itself as soon as
+    /// it is restored can be invalidated before `visitableViewDidAppear`, with
+    /// its restore complete and `topmostVisit` still the popped screen's.
+    /// Reloading that one took the web view from the screen on show, which
+    /// kept only a screenshot: dead to every touch, and at the old size once
+    /// the window changed.
     var invalidatedVisitable: Visitable? {
         if let currentVisit, currentVisit.state == .started {
             return currentVisit.visitable
         }
-        return topmostVisitable
+        return activatedVisitable ?? topmostVisitable
     }
 
     /// Initial page load failed, this will happen when we couldn't find Turbo JS on the page
